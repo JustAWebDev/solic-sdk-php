@@ -145,6 +145,112 @@ final class ViewTest extends TestCase
         self::assertSame($before, json_encode($data, JSON_THROW_ON_ERROR));
     }
 
+    public function testFieldsAndHoneypotCssRenderInResponseOrder(): void
+    {
+        $data = $this->response();
+        $data->data[0]->fields = array_merge(
+            [(object) ['name' => 'First trap', 'field_token' => 'trap_a', 'type' => 'honeypot']],
+            $data->data[0]->fields
+        );
+
+        $html = (new View())->render($data, '/submit');
+        $xpath = $this->xpath($html);
+        $tokens = [];
+        foreach ($xpath->query('//form//div[contains(@class,"form-group")]') as $div) {
+            $tokens[] = $div->getElementsByTagName('label')->item(0)->getAttribute('for');
+        }
+
+        self::assertSame(['trap_a', 'field_name', 'field_email', 'field_message', 'field_trap'], $tokens);
+        self::assertLessThan(
+            strpos($html, '.form-group.field_trap'),
+            strpos($html, '.form-group.trap_a')
+        );
+        // csrf field precedes fields; submit follows them.
+        $names = [];
+        foreach ($xpath->query('//form//input|//form//textarea') as $node) {
+            $names[] = $node->getAttribute('name');
+        }
+        self::assertSame(
+            ['csrf_token', 'trap_a', 'field_name', 'field_email', 'field_message', 'field_trap', 'submit_button'],
+            $names
+        );
+    }
+
+    public function testHoneypotCssIsOnlyEmittedForHoneypotFields(): void
+    {
+        $data = $this->response();
+        $data->data[0]->fields = array_slice($data->data[0]->fields, 0, 3);
+
+        self::assertStringNotContainsString('display: none', (new View())->render($data, '/submit'));
+    }
+
+    public function testEscapingMatchesBladeEchoSemantics(): void
+    {
+        $data = $this->response();
+        $data->data[0]->fields[0]->name = 'A <b> & &amp; "q" \'s';
+
+        $html = (new View())->render($data, '/submit', '&amp; <i>');
+
+        self::assertStringContainsString('A &lt;b&gt; &amp; &amp;amp; &quot;q&quot; &#039;s', $html);
+        self::assertStringContainsString('&amp;amp; &lt;i&gt;', $html);
+    }
+
+    public function testMalformedUtf8IsReplacedRatherThanDropped(): void
+    {
+        $data = $this->response();
+        $data->data[0]->fields[0]->name = "abc\xB1def <b>\"'";
+
+        $html = (new View())->render($data, '/submit', "x\xB1y <i>");
+
+        self::assertStringContainsString("abc\u{FFFD}def &lt;b&gt;&quot;&#039;", $html);
+        self::assertStringContainsString("x\u{FFFD}y &lt;i&gt;", $html);
+        self::assertStringNotContainsString("\xB1", $html);
+    }
+
+    public function testRenderingDoesNotLeakOutputBuffersWhenTheTemplateFails(): void
+    {
+        $dir = sys_get_temp_dir() . '/solic-view-' . bin2hex(random_bytes(6));
+        mkdir($dir);
+        file_put_contents(
+            $dir . '/form.php',
+            "<?php echo 'partial output'; ob_start(); echo 'nested'; throw new \\LogicException('template failure');"
+        );
+
+        $view = new class($dir) extends View {
+            public function __construct(string $path)
+            {
+                parent::__construct();
+                $this->viewPath = $path;
+            }
+        };
+
+        $level = ob_get_level();
+        $caught = null;
+
+        try {
+            $view->render($this->response(), '/submit');
+        } catch (\LogicException $e) {
+            $caught = $e;
+        } finally {
+            unlink($dir . '/form.php');
+            rmdir($dir);
+        }
+
+        self::assertNotNull($caught, 'The failing template must propagate its exception.');
+        self::assertSame('template failure', $caught->getMessage());
+        self::assertSame($level, ob_get_level());
+    }
+
+    public function testComposerManifestDoesNotRequireObsoleteBladeStack(): void
+    {
+        $composer = json_decode(file_get_contents(__DIR__ . '/../composer.json'), true, 512, JSON_THROW_ON_ERROR);
+        $constraints = array_merge($composer['require'], $composer['conflict'] ?? []);
+
+        self::assertArrayNotHasKey('jenssegers/blade', $constraints);
+        self::assertArrayNotHasKey('illuminate/view', $constraints);
+        self::assertSame('>=8.1', $composer['require']['php']);
+    }
+
     private function response(): object
     {
         // Representative data shape used by View, not a live Solic response.
