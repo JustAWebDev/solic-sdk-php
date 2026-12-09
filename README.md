@@ -11,23 +11,26 @@ Look at `examples/index.php` for an example implementation.
 
 ## Compatibility
 
-The SDK requires PHP 8.1 or newer. Its offline suite has been tested on PHP
-8.1, 8.2 and 8.3 using the committed lockfile, minimum allowed stable production
-dependencies, and newer allowed production dependencies. These are representative
-solutions, not a guarantee for every version combination permitted by Composer.
-The minimum profile passes but includes legacy dependency deprecation notices
-and an abandoned `symfony/debug` package; it is not recommended for new projects.
+The SDK requires PHP 8.1 or newer. The current suite was verified on PHP 8.1
+with the locked Guzzle 8.x. Earlier results on other PHP versions and dependency
+profiles (minimum/newer allowed dependencies) were obtained with the previous,
+Blade-based dependency graph and are historical only; they have not been
+re-run and are not claimed here.
 
-Rendering currently requires `jenssegers/blade` 1.x and its older Illuminate
-components. Composer consumer checks reject installation alongside Laravel 10
-and 12. Do not assume compatibility with newer Laravel applications merely
-because the PHP version is supported.
+Form rendering uses a dependency-free plain PHP template (`src/views/form.php`)
+with the same HTML escaping rules as Blade's `{{ }}` (`htmlspecialchars` with
+`ENT_QUOTES | ENT_SUBSTITUTE`, so malformed UTF-8 becomes U+FFFD). The SDK no longer depends
+on `jenssegers/blade` or any Illuminate package, so it does not constrain the
+Laravel version of the host application, and rendering no longer writes a
+compiled-view cache. Output matches the previous Blade rendering apart from
+insignificant whitespace.
+
+The SDK's only HTTP dependency is Guzzle, constrained to `^7.15.2 || ^8.0`. The
+suite was run against the locked Guzzle 8.x; Guzzle 7 has not been tested in
+this run.
 
 Consumers resolve dependencies from `composer.json`; they do not inherit this
-library's lockfile. The committed development lockfile requires PHP's `iconv`
-extension through a transitive dependency. Other compatible dependency solutions
-can resolve without that requirement. Runtime operation without `iconv` has not
-been tested. Composer checks the requirements of the versions it installs.
+library's lockfile.
 
 ## Running the tests
 
@@ -47,7 +50,7 @@ composer test -- --testdox
 
 The tests use Guzzle's mock HTTP handler rather than contacting Solic. No API
 key, live account, web server, or database is required. They exercise the real
-SDK request-building code and render the actual Blade template.
+SDK request-building code and render the actual form template.
 
 The suite covers:
 
@@ -57,7 +60,6 @@ The suite covers:
 - JSON/object form responses, field types, CSRF fields, and honeypot markup.
 - HTML escaping and the explicit opt-in for trusted, unescaped content.
 
-Rendering uses the SDK's existing `src/cache` directory, which must be writable
-and is ignored by Git. These are offline behavior tests, not live API integration
+Rendering needs no writable directory. These are offline behavior tests, not live API integration
 or browser tests. They do not establish how the API handles invalid credentials
 or submissions, or guarantee that honeypots stop spam.
