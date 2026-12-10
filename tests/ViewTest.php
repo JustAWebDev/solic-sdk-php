@@ -248,7 +248,7 @@ final class ViewTest extends TestCase
 
         self::assertArrayNotHasKey('jenssegers/blade', $constraints);
         self::assertArrayNotHasKey('illuminate/view', $constraints);
-        self::assertSame('>=8.1', $composer['require']['php']);
+        self::assertSame('>=8.3', $composer['require']['php']);
     }
 
     private function response(): object
