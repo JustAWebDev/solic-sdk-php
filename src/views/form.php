@@ -1,3 +1,14 @@
+<?php
+/**
+ * Plain PHP template for the Solic form.
+ *
+ * @var object $data
+ * @var string $action
+ * @var string $content
+ * @var bool   $escapeContent
+ * @var callable $e HTML escaper (equivalent of Blade's {{ }})
+ */
+?>
 <style type="text/css">
     .solic-form {
         font: 13px Arial, Helvetica, sans-serif;
@@ -54,34 +65,36 @@
         background: #EA7B00;
         color: #fff;
     }
-    @foreach($data->fields as $token)
-        @if ($token->type === 'honeypot')
-            .form-group.{{ $token->field_token }} {
-                display: none;
-            }
-        @endif
-    @endforeach
+<?php foreach ($data->fields as $token): ?>
+<?php if ($token->type === 'honeypot'): ?>
+    .form-group.<?= $e($token->field_token) ?> {
+        display: none;
+    }
+<?php endif; ?>
+<?php endforeach; ?>
 </style>
 
 <div class="solic-form">
-    <form id="{{ $data->name }}" action="{{ $action }}" method="post">
-        <input type="hidden" name="csrf_token" value="{{ $data->csrf_token }}" />
-        @foreach ($data->fields as $field)
-            <div class="form-group {{ $field->field_token }}">
-                <label for="{{ $field->field_token }}">{{ $field->name }}</label>
-                @if ($field->type === 'textarea')
-                    <textarea name="{{ $field->field_token }}" id="{{ $field->field_token }}"></textarea>
-                @else
-                    <input type="{{ $field->type === 'honeypot' ? 'text' : $field->type }}" name="{{ $field->field_token }}" id="{{ $field->field_token }}" />
-                @endif
-            </div>
-        @endforeach
+    <form id="<?= $e($data->name) ?>" action="<?= $e($action) ?>" method="post">
+        <input type="hidden" name="csrf_token" value="<?= $e($data->csrf_token) ?>" />
+<?php foreach ($data->fields as $field): ?>
+        <div class="form-group <?= $e($field->field_token) ?>">
+            <label for="<?= $e($field->field_token) ?>"><?= $e($field->name) ?></label>
+<?php if ($field->type === 'textarea'): ?>
+            <textarea name="<?= $e($field->field_token) ?>" id="<?= $e($field->field_token) ?>"></textarea>
+<?php else: ?>
+            <input type="<?= $e($field->type === 'honeypot' ? 'text' : $field->type) ?>" name="<?= $e($field->field_token) ?>" id="<?= $e($field->field_token) ?>" />
+<?php endif; ?>
+        </div>
+<?php endforeach; ?>
         <input type="submit" name="submit_button" value="Send" />
     </form>
 </div>
 
-@if ($escapeContent === false)
-    {!! $content !!}
-@else
-    {{ $content }}
-@endif
+<?php if ($escapeContent === false): ?>
+<?= $content ?>
+
+<?php else: ?>
+<?= $e($content) ?>
+
+<?php endif; ?>
