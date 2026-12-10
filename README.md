@@ -11,8 +11,9 @@ Look at `examples/index.php` for an example implementation.
 
 ## Compatibility
 
-The SDK requires PHP 8.1 or newer. The current suite was verified on PHP 8.1
-with the locked Guzzle 8.x. Earlier results on other PHP versions and dependency
+The SDK requires PHP 8.3 or newer (previously PHP 8.1 or newer). The current
+suite was run on PHP 8.3 only, with the locked Guzzle 8.x; other PHP versions
+were not run. Earlier results on other PHP versions and dependency
 profiles (minimum/newer allowed dependencies) were obtained with the previous,
 Blade-based dependency graph and are historical only; they have not been
 re-run and are not claimed here.
@@ -41,7 +42,7 @@ composer install
 composer test
 ```
 
-The suite requires PHP 8.1 or newer and the PHP extensions required by PHPUnit
+The suite requires PHP 8.3 or newer and the PHP extensions required by PHPUnit
 10, including `dom`, `mbstring`, `xml`, and `xmlwriter`. To see each test's name:
 
 ```sh
